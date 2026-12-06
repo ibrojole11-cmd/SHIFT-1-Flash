@@ -49,6 +49,11 @@ def main() -> None:
     accumulation = int(training.get("gradient_accumulation", 1))
     batch_tokens = batch_size * model_config.max_seq_len * accumulation
     measured_seconds = 0.0
+    initial_allocated_bytes = 0
+    if device.type == "cuda":
+        torch.cuda.synchronize(device)
+        initial_allocated_bytes = int(torch.cuda.memory_allocated(device))
+        torch.cuda.reset_peak_memory_stats(device)
     for index in range(args.warmup_steps + args.measure_steps):
         if device.type == "cuda":
             torch.cuda.synchronize()
@@ -72,16 +77,45 @@ def main() -> None:
             measured_seconds += elapsed
     tokens_per_second = batch_tokens * args.measure_steps / measured_seconds
     planned_tokens = int(training["max_steps"]) * batch_tokens
+    compute_only_hours = planned_tokens / tokens_per_second / 3600
+    duration_scenarios = {
+        f"with_{int(overhead * 100)}_percent_non_step_overhead": {
+            "hours": compute_only_hours * (1.0 + overhead),
+            "days": compute_only_hours * (1.0 + overhead) / 24.0,
+        }
+        for overhead in (0.10, 0.25, 0.50)
+    }
+    peak_allocated_bytes = int(torch.cuda.max_memory_allocated(device)) if device.type == "cuda" else None
+    peak_reserved_bytes = int(torch.cuda.max_memory_reserved(device)) if device.type == "cuda" else None
     report = {
         "device": device_report,
+        "benchmark_device": str(device),
+        "gpu_memory_is_aggregated": False,
         "model_parameters": count_parameters(model),
         "batch_size": batch_size,
+        "sequence_length": model_config.max_seq_len,
         "gradient_accumulation": accumulation,
         "tokens_per_optimizer_step": batch_tokens,
         "measured_tokens_per_second": tokens_per_second,
+        "warmup_steps": args.warmup_steps,
+        "measured_optimizer_steps": args.measure_steps,
+        "measured_wall_seconds": measured_seconds,
+        "gpu_memory": None if device.type != "cuda" else {
+            "selected_device": str(device),
+            "initial_allocated_bytes": initial_allocated_bytes,
+            "peak_allocated_bytes": peak_allocated_bytes,
+            "peak_reserved_bytes": peak_reserved_bytes,
+            "peak_allocated_delta_bytes": max(0, peak_allocated_bytes - initial_allocated_bytes),
+            "selected_gpu_total_bytes": device_report["gpu_memory_bytes"],
+            "selected_gpu_free_before_benchmark_bytes": device_report["gpu_free_memory_bytes"],
+        },
         "configured_steps": int(training["max_steps"]),
-        "compute_only_duration_hours": planned_tokens / tokens_per_second / 3600,
-        "duration_note": "Synthetic-batch compute estimate only; excludes data preparation, validation, checkpoint I/O, throttling, and session interruptions.",
+        "configured_tokens_per_step": batch_tokens,
+        "configured_total_training_tokens": planned_tokens,
+        "compute_only_duration_hours": compute_only_hours,
+        "duration_scenarios": duration_scenarios,
+        "duration_note": "Duration scenarios start from measured synthetic-batch throughput. The 10/25/50% additions are planning allowances, not measured validation/checkpoint overhead; session limits, throttling, interruptions, and data preparation are excluded.",
+        "training_updates_saved": False,
         "optimizer_updates_saved": False,
     }
     print(json.dumps(report, indent=2))
