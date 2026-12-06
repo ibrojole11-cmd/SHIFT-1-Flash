@@ -18,6 +18,11 @@ def test_forward_shape_and_parameter_count():
     assert count_parameters(model) == estimate_parameter_count(config)
 
 
+def test_full_345m_configuration_has_exact_unique_parameter_count():
+    config = ModelConfig()
+    assert estimate_parameter_count(config) == 344_642_560
+
+
 def test_backward_pass_produces_gradients():
     model = SHIFT1Flash(small_config())
     tokens = torch.randint(0, model.config.vocab_size, (2, 8))

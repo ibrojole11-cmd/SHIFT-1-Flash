@@ -14,6 +14,23 @@ def test_license_provenance_is_required(tmp_path):
         validate_license_manifest(tmp_path / "missing.json", data)
 
 
+def test_license_manifest_rejects_example_placeholders(tmp_path):
+    data = tmp_path / "train.txt"
+    data.write_text("one\ntwo\n", encoding="utf-8")
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({
+        "data_path": str(data),
+        "sources": [{
+            "name": "Replace with the dataset name",
+            "url": "https://example.org/dataset",
+            "license": "Replace with the exact license identifier",
+            "permitted_use": "Document the license terms",
+        }],
+    }), encoding="utf-8")
+    with pytest.raises(ValueError, match="placeholder provenance"):
+        validate_license_manifest(manifest, data)
+
+
 def test_dedup_split_and_token_file(tmp_path):
     data = tmp_path / "train.txt"
     data.write_text("repeat\nrepeat\nsecond unique document\n", encoding="utf-8")
