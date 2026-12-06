@@ -1,0 +1,4 @@
+{
+  "model": {"vocab_size": 512, "max_seq_len": 128, "n_layer": 2, "n_head": 4, "d_model": 128, "d_ff": 512, "dropout": 0.0, "norm_eps": 1e-5, "tie_embeddings": true},
+  "training": {"objective": "pretrain", "max_steps": 4, "batch_size": 2, "gradient_accumulation": 1, "learning_rate": 0.0003, "weight_decay": 0.1, "warmup_steps": 1, "eval_interval": 2, "eval_batches": 2, "save_interval": 4, "max_grad_norm": 1.0, "precision": "auto", "seed": 17}
+}

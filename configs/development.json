@@ -1,0 +1,4 @@
+{
+  "model": {"vocab_size": 8192, "max_seq_len": 512, "n_layer": 8, "n_head": 8, "d_model": 512, "d_ff": 2048, "dropout": 0.0, "norm_eps": 1e-5, "tie_embeddings": true},
+  "training": {"max_steps": 20000, "batch_size": 8, "gradient_accumulation": 4, "learning_rate": 0.0003, "weight_decay": 0.1, "warmup_steps": 500, "eval_interval": 500, "eval_batches": 32, "save_interval": 1000, "max_grad_norm": 1.0, "precision": "auto", "seed": 17, "require_gpu": true}
+}
