@@ -85,9 +85,16 @@ def validate_license_manifest(manifest_path: str | Path, data_path: str | Path) 
     if not isinstance(sources, list) or not sources:
         raise ValueError("dataset manifest must contain a non-empty sources list")
     for source in sources:
+        if not isinstance(source, dict):
+            raise ValueError("each dataset source must be a JSON object")
         if not all(isinstance(source.get(key), str) and source[key].strip()
                    for key in ("name", "url", "license", "permitted_use")):
             raise ValueError("each source needs name, url, license, and permitted_use fields")
+        fields = " ".join(source[key].strip().lower()
+                           for key in ("name", "url", "license", "permitted_use"))
+        if ("replace with" in fields or "example.org" in fields
+                or any(term in fields for term in ("todo", "tbd", "your dataset"))):
+            raise ValueError(f"source {source['name']!r} still contains placeholder provenance")
         if source["license"].strip().lower() in {"unknown", "unspecified", "none"}:
             raise ValueError(f"source {source['name']!r} has no verified license")
     declared_path = manifest.get("data_path")
