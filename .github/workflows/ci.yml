@@ -28,4 +28,4 @@ jobs:
       - name: Check frontend syntax
         run: node --check frontend/app.js
       - name: Run Python tests
-        run: pytest -q
+        run: python -m pytest -q
