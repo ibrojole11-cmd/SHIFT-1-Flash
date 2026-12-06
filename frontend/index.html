@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101114">
+  <meta name="description" content="Local chat interface for the original SHIFT-1-Flash language model.">
+  <title>SHIFT-1-Flash</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/github-dark.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.2.6/purify.min.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/highlight.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+  <script defer src="/static/app.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand-row">
+        <div class="brand-mark" aria-hidden="true">S</div>
+        <div><div class="brand-name">SHIFT-1</div><div class="brand-caption">Flash</div></div>
+        <button class="icon-button sidebar-close" id="close-sidebar" aria-label="Close sidebar">×</button>
+      </div>
+      <button class="new-chat" id="new-chat"><span aria-hidden="true">＋</span> New chat</button>
+      <div class="side-label">Your conversations</div>
+      <nav class="conversation-list" id="conversation-list" aria-label="Conversation history"></nav>
+      <div class="sidebar-bottom">
+        <button class="side-action" id="evaluation-open"><span>◫</span> Evaluation</button>
+        <button class="side-action" id="settings-open"><span>⚙</span> Settings</button>
+        <div class="sidebar-model"><span class="status-dot" id="sidebar-dot"></span><span id="sidebar-status">Checking model…</span></div>
+      </div>
+    </aside>
+
+    <main class="main-panel">
+      <header class="topbar">
+        <button class="icon-button mobile-menu" id="open-sidebar" aria-label="Open sidebar">☰</button>
+        <div class="top-model"><span class="brand-mark small" aria-hidden="true">S</span><div><strong>SHIFT-1-Flash</strong><span id="top-model-status">Checking local checkpoint…</span></div></div>
+        <div class="topbar-actions">
+          <button class="quiet-button" id="model-info-open">Model info</button>
+          <button class="icon-button" id="top-settings" aria-label="Settings">⚙</button>
+        </div>
+      </header>
+
+      <section class="chat-viewport" id="chat-viewport" aria-live="polite">
+        <div class="welcome" id="welcome">
+          <div class="welcome-icon">S</div>
+          <p class="eyebrow">SHIFT-1 family</p>
+          <h1>What would you like to work on?</h1>
+          <p class="welcome-copy">A locally run, original language model. Responses appear only when a SHIFT-1 checkpoint is loaded.</p>
+          <div class="suggestions">
+            <button data-prompt="Explain a concept step by step, and say what assumptions you make."><strong>Understand a topic</strong><span>Build a clear explanation</span></button>
+            <button data-prompt="Help me debug this code. First identify the likely cause, then suggest a fix."><strong>Debug some code</strong><span>Trace an issue carefully</span></button>
+            <button data-prompt="Help me outline a short essay about "><strong>Start writing</strong><span>Shape an idea into a draft</span></button>
+            <button data-prompt="Solve this problem and show the key steps: "><strong>Work through a problem</strong><span>Show the important steps</span></button>
+          </div>
+        </div>
+        <div class="message-list" id="message-list"></div>
+      </section>
+
+      <footer class="composer-area">
+        <div class="generation-banner hidden" id="unavailable-banner">No trained SHIFT-1-Flash checkpoint is loaded. Configure a local checkpoint in the backend to enable generation.</div>
+        <form class="composer" id="composer-form">
+          <textarea id="message-input" rows="1" maxlength="20000" placeholder="Message SHIFT-1-Flash…" aria-label="Message SHIFT-1-Flash"></textarea>
+          <div class="composer-controls">
+            <span class="composer-hint">Enter to send · Shift + Enter for a new line</span>
+            <div class="composer-buttons">
+              <button type="button" class="stop-button hidden" id="stop-generation">Stop</button>
+              <button type="submit" class="send-button" id="send-button" aria-label="Send message"><span>↑</span></button>
+            </div>
+          </div>
+        </form>
+        <p class="disclaimer">SHIFT-1-Flash runs from its own checkpoint. No external AI provider is used.</p>
+      </footer>
+    </main>
+  </div>
+
+  <div class="modal-backdrop hidden" id="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="modal">
+      <div class="modal-heading"><div><p class="eyebrow">Local connection</p><h2 id="settings-title">Settings</h2></div><button class="icon-button modal-close" data-close="settings-modal" aria-label="Close settings">×</button></div>
+      <label class="field-label">Backend URL<input id="api-url" type="url" placeholder="http://localhost:8000"></label>
+      <label class="field-label">API key <span class="optional">optional</span><input id="api-key" type="password" autocomplete="off" placeholder="Only if SHIFT1_API_KEY is set"></label>
+      <div class="divider"></div>
+      <div class="settings-grid">
+        <label class="field-label">Temperature <output id="temperature-value">0.8</output><input id="temperature" type="range" min="0.05" max="2" step="0.05" value="0.8"></label>
+        <label class="field-label">Top-p <output id="top-p-value">0.9</output><input id="top-p" type="range" min="0.1" max="1" step="0.05" value="0.9"></label>
+        <label class="field-label">Top-k<input id="top-k" type="number" min="0" max="100000" value="50"></label>
+        <label class="field-label">Repetition penalty<input id="repetition-penalty" type="number" min="1" max="2" step="0.05" value="1.05"></label>
+        <label class="field-label">Maximum response tokens<input id="max-new-tokens" type="number" min="1" max="8192" value="256"></label>
+      </div>
+      <p class="modal-note" id="settings-note">Settings are stored in this browser and in the local backend.</p>
+      <div class="modal-actions"><button class="quiet-button" data-close="settings-modal">Cancel</button><button class="primary-button" id="settings-save">Save settings</button></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="info-modal" role="dialog" aria-modal="true" aria-labelledby="info-title">
+    <div class="modal">
+      <div class="modal-heading"><div><p class="eyebrow">Checkpoint status</p><h2 id="info-title">Model information</h2></div><button class="icon-button modal-close" data-close="info-modal" aria-label="Close model information">×</button></div>
+      <div class="info-grid" id="model-info-content"></div>
+      <p class="modal-note">The UI reports only information returned by the local backend. An unavailable checkpoint is never replaced by another model.</p>
+      <div class="modal-actions"><button class="quiet-button" data-close="info-modal">Close</button><button class="primary-button" id="load-model">Load configured checkpoint</button></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="evaluation-modal" role="dialog" aria-modal="true" aria-labelledby="evaluation-title">
+    <div class="modal wide-modal">
+      <div class="modal-heading"><div><p class="eyebrow">Measured results</p><h2 id="evaluation-title">Evaluation</h2></div><button class="icon-button modal-close" data-close="evaluation-modal" aria-label="Close evaluation">×</button></div>
+      <p class="modal-note">Only recorded held-out measurements are shown. No scores are filled in before evaluation runs.</p>
+      <div id="evaluation-content" class="evaluation-content"></div>
+      <div class="modal-actions"><button class="primary-button" data-close="evaluation-modal">Done</button></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status"></div>
+</body>
+</html>
