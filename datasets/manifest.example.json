@@ -1,0 +1,11 @@
+{
+  "data_path": "data/train.jsonl",
+  "sources": [
+    {
+      "name": "Replace with the dataset name",
+      "url": "https://example.org/dataset",
+      "license": "Replace with the exact license identifier",
+      "permitted_use": "Document the license terms that permit this training use"
+    }
+  ]
+}
