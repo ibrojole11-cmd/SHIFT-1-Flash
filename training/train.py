@@ -27,7 +27,7 @@ def _batch(tokens: torch.Tensor, batch_size: int, seq_len: int, device: torch.de
         if rows is None or rows <= 0:
             raise ValueError("supervised fine-tuning data must declare a positive row count")
         row_ids = torch.randint(rows, (batch_size,))
-        offsets = row_ids * seq_len + torch.arange(seq_len)
+        offsets = row_ids[:, None] * seq_len + torch.arange(seq_len)[None, :]
         x = tokens[offsets].long()
         y = labels[offsets].long()
         return x.to(device, non_blocking=True), y.to(device, non_blocking=True)
