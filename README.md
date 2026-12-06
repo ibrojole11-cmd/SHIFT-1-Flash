@@ -17,11 +17,27 @@ frontend/      Dark chat app, streaming, Markdown/code/math rendering
 evaluation/    Held-out text scoring and isolated offline code runner
 configs/       Smoke, development, and approximately 345M parameter presets
 kaggle/        Kaggle training notebook template (training opt-in is false)
-scripts/       Environment and parameter memory report
+scripts/       Per-GPU readiness, smoke pipeline, throughput/VRAM benchmark
 tests/         Architecture, tokenizer, data, checkpoint, training, API, UI checks
 ```
 
-The 345M preset is an approximate size target. Its memory report estimates model, gradient, AdamW state, activations, and headroom before training. The estimate is conservative but is not a device benchmark. Throughput and time-to-train remain unmeasured until a hardware benchmark runs.
+The full model has exactly **344,642,560 unique parameters** with its tied token and output embeddings. Its memory report estimates model, gradient, AdamW state, activations, and headroom before training. The estimate is conservative but is not a device benchmark. Throughput and time-to-train remain unmeasured until a hardware benchmark runs.
+
+## GPU readiness and smoke checks
+
+Run the readiness report first. It includes the CUDA/PyTorch versions, each GPU's type, compute capability and VRAM free/total, RAM, output/Kaggle disk space, Kaggle runtime indicators, model memory estimate, and precision support. VRAM is reported per GPU; this trainer uses `cuda:0` and does not pool memory from multiple devices.
+
+```bash
+python scripts/gpu_readiness.py --config configs/full.json --out /kaggle/working/shift1-checkpoints
+```
+
+The small end-to-end smoke uses internally generated synthetic text. It prepares and reloads the byte tokenizer, records non-commercial smoke-only provenance, runs four random-initialized updates, resumes one step from the saved checkpoint, verifies finite losses and checkpoint reload, and calls text generation. It does not use pretrained weights or claim model quality. The fixture is for educational pipeline validation only, not commercial training.
+
+```bash
+python scripts/smoke_training.py --work-dir /kaggle/working/shift1-pipeline-smoke --require-gpu
+```
+
+The Kaggle notebook runs the smoke check in its own fresh output directory. If CUDA is unavailable, it runs the small check on CPU and skips the GPU benchmark and full training.
 
 ## Install and start the local app
 
@@ -60,7 +76,7 @@ The default tokenizer training sample is limited to two million characters; chan
 
 ```bash
 python scripts/estimate_resources.py --config configs/smoke.json --out checkpoints
-python scripts/benchmark.py --config configs/smoke.json
+python scripts/benchmark.py --config configs/full.json --warmup-steps 3 --measure-steps 10
 python training/train.py --config configs/smoke.json --tokens /path/to/prepared-data --out checkpoints --dry-run
 ```
 
@@ -74,7 +90,7 @@ python training/train.py --config configs/smoke.json --tokens /path/to/prepared-
 
 Training saves `latest.pt`, the newest step checkpoint, model configuration, tokenizer, metrics JSONL, optimizer/scheduler state, step count, token count, and validation loss. Older step checkpoints are pruned so repeated saves do not exhaust disk. `--resume /path/to/checkpoint-step-00001000.pt` continues an interrupted run. Keep `--out` on persistent storage: Kaggle session working storage is temporary until the notebook output is saved as a version and preserved or exported as a dataset for the next session.
 
-The full preset's default `max_steps` is a configuration, not a duration promise. Run `scripts/estimate_resources.py` and `scripts/benchmark.py` on the actual GPU before selecting a training budget. The benchmark uses synthetic batches and saves no weights; its duration estimate excludes data preparation, validation, checkpoint I/O, throttling, and session interruptions. The current Kaggle account has no GPU access until account verification; this code does not bypass Kaggle's restriction.
+The full preset's default `max_steps` is a configuration, not a duration promise. Run `scripts/gpu_readiness.py` and `scripts/benchmark.py` on the actual GPU before selecting a training budget. The 345M benchmark uses synthetic batches, saves no weights, and reports measured tokens/second and peak allocated/reserved VRAM on `cuda:0`. It estimates the 300,000-step compute time and 10%, 25%, and 50% planning allowances for validation/checkpoint overhead. These allowances are not measured and session limits, interruptions, and data preparation remain excluded. The full configuration is 19,660,800,000 tokens at batch size 4, context 1024, and accumulation 16. Compute-only hours are `19,660,800,000 / measured_tokens_per_second / 3600`.
 
 ### Instruction fine-tuning
 
@@ -104,7 +120,31 @@ python training/train.py \
 4. Add a preserved checkpoint output or exported checkpoint dataset as an input in the next session, then resume with `--resume`.
 5. Keep `training_metrics.jsonl`, `latest.pt`, `tokenizer.json`, and `model_config.json` together. Do not rely on an unversioned active session as the only checkpoint copy.
 
-The Kaggle editor's environment diagnostic notebook is separate from this source tree. This repository includes a reusable training notebook at `kaggle/SHIFT-1-Flash_Training.ipynb`; its training switch defaults to off. The Kaggle-to-GitHub account connection is established. No training session was started because the inspected Kaggle runtime had no CUDA GPU and GPU access required account verification.
+The Kaggle editor's environment diagnostic notebook is separate from this source tree. The inspected runtime had no CUDA GPU (4 CPU cores, about 31 GiB RAM, and about 19.5 GiB free working storage); GPU access required account verification. This repository includes a reusable GPU preparation notebook at `kaggle/SHIFT-1-Flash_Training.ipynb`. It checks readiness, runs the opt-in-sized smoke and GPU benchmark when possible, and keeps the full-training switch off by default.
+
+For Kaggle session persistence, keep outputs under `/kaggle/working/shift1-checkpoints` and use **Save Version** with notebook outputs preserved. To continue in a later session, attach the saved output, locate its mounted `latest.pt`, and pass that path with `--resume`. The checkpoint contains model, optimizer, scheduler, step/token counters, and RNG state; the trainer checks that resumed data provenance matches.
+
+### Exact full-pretraining sequence
+
+Only start this after account verification, a successful GPU smoke, a successful 345M benchmark, and a reviewed manifest for the actual training corpus. Confirm that the learned tokenizer has vocabulary size 16,000 if you want the exact 344,642,560-parameter configuration. No `--init-from` option is used, so the model starts from random initialization.
+
+```bash
+python scripts/gpu_readiness.py --config configs/full.json --out /kaggle/working/shift1-checkpoints
+python scripts/smoke_training.py --work-dir /kaggle/working/shift1-pipeline-smoke --require-gpu
+python scripts/benchmark.py --config configs/full.json --warmup-steps 3 --measure-steps 10
+python training/prepare.py \
+  --data /kaggle/input/your-licensed-data/train.jsonl \
+  --manifest /kaggle/input/your-licensed-data/license_manifest.json \
+  --out /kaggle/working/shift1-data \
+  --vocab-size 16000
+python training/train.py \
+  --config configs/full.json \
+  --tokens /kaggle/working/shift1-data \
+  --out /kaggle/working/shift1-checkpoints \
+  --require-gpu
+```
+
+After training starts, use **Save Version** periodically and preserve notebook outputs. To resume, attach the saved output in the next Kaggle session and use its mounted `latest.pt` with the same training command plus `--resume /kaggle/input/<saved-output>/latest.pt`. The output directory must also retain the saved tokenizer, model configuration, and dataset provenance report.
 
 ## API and persistent chat
 
@@ -132,10 +172,10 @@ python evaluation/evaluate.py \
 python -m pytest -q
 ```
 
-GitHub Actions completed the latest run successfully: all 16 Python tests passed, and the frontend JavaScript syntax check passed. Tests cover model shapes, exact parameter counting, causal masking, gradients, optimizer updates, tokenizer UTF-8 round-tripping and save/load, dataset manifest enforcement/deduplication, SFT prompt masking and batching, checkpoint restoration, API model-unavailable behavior, conversation isolation, and static chat integration. A full trained checkpoint generation test is pending actual training and has not been claimed.
+GitHub Actions completed the latest run successfully: all 16 Python tests passed, and the frontend JavaScript syntax check passed. Tests cover model shapes, exact parameter counting, causal masking, gradients, optimizer updates, tokenizer UTF-8 round-tripping and save/load, dataset manifest enforcement/deduplication, SFT prompt masking and batching, checkpoint restoration, API model-unavailable behavior, conversation isolation, and static chat integration. The next CI run also checks the Kaggle notebook source and runs the generated-data pipeline smoke on CPU. A full GPU checkpoint generation test is pending GPU access; no trained model or quality score is claimed.
 
 ## Current project status
 
-- Implemented in this source tree: randomly initialized Transformer, BPE tokenizer, licensed-data gate, text preparation, training loop and resumable checkpoints, inference sampling/streaming, FastAPI backend, SQLite chat history, chat UI, held-out scoring, code sandbox, and test suite.
+- Implemented in this source tree: randomly initialized Transformer, BPE tokenizer, licensed-data gate, text preparation, training loop and resumable checkpoints, per-GPU readiness report, generated-fixture smoke, throughput/VRAM benchmark, inference sampling/streaming, FastAPI backend, SQLite chat history, chat UI, held-out scoring, code sandbox, and test suite.
 - Published and verified: the project source is on `main` in `ibrojole11-cmd/SHIFT-1-Flash`; the latest GitHub Actions run passed all 16 Python tests and the frontend syntax check.
 - Not completed: no trained checkpoint or real evaluation scores exist. Kaggle GPU/internet access remains gated on account verification; host Python/Git launchers also require Apple Command Line Tools that are not installed.
