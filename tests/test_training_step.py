@@ -23,7 +23,7 @@ def test_sft_batch_uses_separate_assistant_target_labels():
     labels = torch.full((32,), -100, dtype=torch.int32)
     for row in range(4):
         labels[row * 8 + 4:row * 8 + 8] = torch.tensor([10, 11, 12, 13], dtype=torch.int32)
-    x, y = _batch(tokens, batch_size=1, seq_len=8, device=torch.device("cpu"), labels=labels, rows=4)
-    assert x.shape == y.shape == (1, 8)
+    x, y = _batch(tokens, batch_size=2, seq_len=8, device=torch.device("cpu"), labels=labels, rows=4)
+    assert x.shape == y.shape == (2, 8)
     assert (y == -100).any()
     assert ((y >= 10) & (y <= 13)).any()
