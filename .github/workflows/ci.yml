@@ -29,3 +29,5 @@ jobs:
         run: node --check frontend/app.js
       - name: Run Python tests
         run: python -m pytest -q
+      - name: Run random-init pipeline smoke test
+        run: python scripts/smoke_training.py --work-dir "$RUNNER_TEMP/shift1-flash-smoke"
