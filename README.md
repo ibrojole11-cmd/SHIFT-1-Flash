@@ -1,6 +1,6 @@
 # SHIFT-1-Flash
 
-SHIFT-1-Flash is an original decoder-only Transformer project. It initializes all model weights randomly and includes its own UTF-8 byte-level BPE tokenizer, licensed-data preparation, causal language-model training, resumable checkpoints, local inference, a FastAPI service, a browser chat UI, and held-out evaluation tools. It does not call an external language model.
+SHIFT-1-Flash is an original decoder-only Transformer project. It initializes all model weights randomly and includes its own UTF-8 byte-level BPE tokenizer, licensed-data preparation, causal language-model training, resumable checkpoints, local inference, a FastAPI service, a browser chat UI, and held-out evaluation tools. It does not call an external language model. The source is published in the existing [SHIFT-1-Flash GitHub repository](https://github.com/ibrojole11-cmd/SHIFT-1-Flash), with GitHub Actions checks enabled.
 
 **No trained checkpoint is included yet.** The current Kaggle account session was inspected on 2026-12-05: 4 CPU cores, about 31 GiB RAM, about 19.5 GiB free working storage, PyTorch `2.11.0+cpu`, and no CUDA GPU. Kaggle displayed phone verification as a prerequisite for GPU/TPU access and internet. The diagnostic session was stopped after inspection. No model training has run and no performance score is claimed.
 
@@ -104,7 +104,7 @@ python training/train.py \
 4. Add a preserved checkpoint output or exported checkpoint dataset as an input in the next session, then resume with `--resume`.
 5. Keep `training_metrics.jsonl`, `latest.pt`, `tokenizer.json`, and `model_config.json` together. Do not rely on an unversioned active session as the only checkpoint copy.
 
-The Kaggle editor currently holds the environment diagnostic notebook `notebook3f447af415`; it is separate from the source tree. The repository includes a reusable training notebook at `kaggle/SHIFT-1-Flash_Training.ipynb`; its training switch defaults to off. The Kaggle-to-GitHub account connection is established. At inspection, the existing GitHub repository was empty and this workspace had no repository checkout, so source publication is being done through the signed-in GitHub upload UI.
+The Kaggle editor's environment diagnostic notebook is separate from this source tree. This repository includes a reusable training notebook at `kaggle/SHIFT-1-Flash_Training.ipynb`; its training switch defaults to off. The Kaggle-to-GitHub account connection is established. No training session was started because the inspected Kaggle runtime had no CUDA GPU and GPU access required account verification.
 
 ## API and persistent chat
 
@@ -129,12 +129,13 @@ python evaluation/evaluate.py \
 ## Tests
 
 ```bash
-pytest -q
+python -m pytest -q
 ```
 
-Tests cover model shapes, exact parameter counting, causal masking, gradients, optimizer updates, tokenizer UTF-8 round-tripping and save/load, dataset manifest enforcement/deduplication, SFT prompt masking, checkpoint restoration, API model-unavailable behavior, conversation isolation, and static chat integration. A full trained checkpoint generation test is pending actual training and has not been claimed.
+GitHub Actions completed the latest run successfully: all 16 Python tests passed, and the frontend JavaScript syntax check passed. Tests cover model shapes, exact parameter counting, causal masking, gradients, optimizer updates, tokenizer UTF-8 round-tripping and save/load, dataset manifest enforcement/deduplication, SFT prompt masking and batching, checkpoint restoration, API model-unavailable behavior, conversation isolation, and static chat integration. A full trained checkpoint generation test is pending actual training and has not been claimed.
 
 ## Current project status
 
 - Implemented in this source tree: randomly initialized Transformer, BPE tokenizer, licensed-data gate, text preparation, training loop and resumable checkpoints, inference sampling/streaming, FastAPI backend, SQLite chat history, chat UI, held-out scoring, code sandbox, and test suite.
-- Not completed: source has not been pushed to `ibrojole11-cmd/SHIFT-1-Flash`; tests have not been run on the host because its Python/Git launchers require missing Apple Command Line Tools; Kaggle MCP auth is unavailable in this session; Kaggle GPU/internet is gated on account verification; no trained checkpoint or real evaluation scores exist.
+- Published and verified: the project source is on `main` in `ibrojole11-cmd/SHIFT-1-Flash`; the latest GitHub Actions run passed all 16 Python tests and the frontend syntax check.
+- Not completed: no trained checkpoint or real evaluation scores exist. Kaggle GPU/internet access remains gated on account verification; host Python/Git launchers also require Apple Command Line Tools that are not installed.
