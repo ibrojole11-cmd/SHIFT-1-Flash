@@ -62,7 +62,7 @@ def load_checkpoint(path: str | Path, model: torch.nn.Module, optimizer=None, sc
         torch.random.set_rng_state(rng_state.cpu())
     cuda_states = checkpoint.get("cuda_rng_state_all")
     if cuda_states is not None and torch.cuda.is_available():
-        torch.cuda.set_rng_state_all(cuda_states)
+        torch.cuda.set_rng_state_all([state.cpu() for state in cuda_states])
     return {key: value for key, value in checkpoint.items()
             if key not in {"model", "optimizer", "scheduler", "torch_rng_state", "cuda_rng_state_all"}}
 
